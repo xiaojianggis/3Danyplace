@@ -19,8 +19,18 @@ from pathlib import Path
 # library fall back to its own matching data dir — verified that rasterio,
 # osgeo GDAL (incl. Warp/writers.gdal), pdal and pyproj all still resolve CRSs.
 # This process's children (the workers) inherit the cleaned environment too.
-for _stale in ("PROJ_DATA", "PROJ_LIB", "GDAL_DATA"):
-    os.environ.pop(_stale, None)
+_proj_override = os.environ.get('LIDAR_PROJ_DATA')
+if _proj_override:
+    # The production image has a coherent conda stack. Set GDAL's context
+    # explicitly: its default search through an empty user directory can fail
+    # even when the subsequent conda directory contains a readable proj.db.
+    os.environ['PROJ_DATA'] = _proj_override
+    os.environ['PROJ_LIB'] = _proj_override
+    from osgeo import osr
+    osr.SetPROJSearchPaths([_proj_override])
+else:
+    for _stale in ('PROJ_DATA', 'PROJ_LIB', 'GDAL_DATA'):
+        os.environ.pop(_stale, None)
 
 
 def _env_float(key: str, default: float) -> float:

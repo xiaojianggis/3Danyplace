@@ -1,4 +1,4 @@
-/* LiDAR Studio — map UI.
+/* 3Danything · Biometeors — map UI.
  *
  * Draw a rectangle on Mapbox satellite imagery, ask the backend what USGS 3DEP
  * surveys cover it, queue a download, then open the result in Potree.
@@ -53,13 +53,14 @@ function areaKm2([w, s, e, n]) {
 /* ── boot ─────────────────────────────────────────────────────────────────── */
 (async function boot() {
   try {
-    state.cfg = await api('/api/config');
+    state.cfg = await api('api/config');
   } catch (err) {
     document.body.insertAdjacentHTML('afterbegin',
       `<div class="banner error" style="margin:14px">Backend unreachable: ${err.message}</div>`);
     return;
   }
 
+  $('publicSessionHint').hidden = !state.cfg.public_mode;
   $('detail').value = state.cfg.default_detail;
 
   if (!state.cfg.has_token) {
@@ -195,7 +196,7 @@ function redrawAll() {
 async function loadCoverage() {
   const b = state.map.getBounds();
   try {
-    const fc = await api(`/api/coverage?w=${b.getWest()}&s=${b.getSouth()}` +
+    const fc = await api(`api/coverage?w=${b.getWest()}&s=${b.getSouth()}` +
                          `&e=${b.getEast()}&n=${b.getNorth()}`);
     setData('coverage', fc);
     const badge = $('mapBadge');
@@ -377,7 +378,7 @@ async function requestQuote() {
   $('quoteBody').hidden = true;
 
   try {
-    const q = await jsonPost('/api/quote', { bbox: state.bbox, detail: $('detail').value });
+    const q = await jsonPost('api/quote', { bbox: state.bbox, detail: $('detail').value });
     if (seq !== quoteSeq) return;                 // a newer rectangle won
     state.quote = q;
     renderQuote(q);
@@ -428,7 +429,7 @@ function selectedSurveyEstimate(q) {
 /* ── jobs ─────────────────────────────────────────────────────────────────── */
 async function refreshJobs() {
   try {
-    state.jobs = await api('/api/jobs');
+    state.jobs = await api('api/jobs');
   } catch (err) {
     console.warn('jobs failed', err);
     return;
@@ -475,7 +476,7 @@ function jobCard(j) {
   // Build new surfaces in the 3D viewer (open with "View 3D").
   const dl = (j.files || []).filter((f) => f.name.startsWith('points'));
   const files = dl.map((f) =>
-    `<a class="btn tiny" href="/files/${j.id}/${f.name}?download=1" download>${
+    `<a class="btn tiny" href="files/${j.id}/${f.name}?download=1" download>${
       f.name.includes('copc') ? 'COPC' : 'LAZ'} · ${fmtBytes(f.bytes)}</a>`).join('');
 
   const nMesh = meta.surfaces ? Object.values(meta.surfaces).filter(Boolean).length : 0;
@@ -485,13 +486,13 @@ function jobCard(j) {
   const meshExports = Object.entries(meta.surfaces || {}).filter(([, surface]) => surface)
     .map(([method, surface]) => {
       const links = [['glb', 'GLB'], ['file', 'PLY']].filter(([key]) => surface[key])
-        .map(([key, format]) => `<a class="btn tiny" href="/files/${encodeURIComponent(j.id)}/${encodeURIComponent(surface[key])}?download=1" download title="Save ${format} surface mesh to your computer">Download ${format}</a>`).join('');
+        .map(([key, format]) => `<a class="btn tiny" href="files/${encodeURIComponent(j.id)}/${encodeURIComponent(surface[key])}?download=1" download title="Save ${format} surface mesh to your computer">Download ${format}</a>`).join('');
       return links ? `<div class="acts"><strong>${escapeText(meshNames[method] || method)} mesh</strong>${links}</div>` : '';
     }).join('');
 
 
   const acts = [
-    done ? `<a class="btn tiny primary" href="/viewer?job=${j.id}" target="_blank" rel="noopener">View 3D</a>` : '',
+    done ? `<a class="btn tiny primary" href="viewer?job=${j.id}" target="_blank" rel="noopener">View 3D</a>` : '',
     files,
     state.map ? `<button class="btn tiny" data-act="zoom" data-id="${j.id}">Zoom to</button>` : '',
     (j.state === 'queued' || j.state === 'running')
@@ -522,7 +523,7 @@ function jobCard(j) {
       const year = nm.year ? `${nm.year} · ` : '';
       const dim = (nm.width && nm.height) ? `${nm.width}×${nm.height} px · ` : '';
       naipHtml = `<div class="acts" style="margin-top:4px">
-        <a class="btn tiny" href="/files/${j.id}/naip_rgb.tif?download=1" download>
+        <a class="btn tiny" href="files/${j.id}/naip_rgb.tif?download=1" download>
           NAIP TIF · ${year}${dim}RGB</a>
       </div>`;
     } else if (nd.state === 'failed') {
@@ -547,9 +548,9 @@ function jobCard(j) {
       const c = (os.meta || {}).counts || {};
       osmHtml = `<p class="msg">OSM · ${c.roads || 0} roads · ${c.polygons || 0} polygons</p>
         <div class="acts" style="margin-top:4px">
-          <a class="btn tiny" href="/files/${j.id}/osm_roads.geojson?download=1" download>Roads GeoJSON</a>
-          <a class="btn tiny" href="/files/${j.id}/osm_polygons.geojson?download=1" download>Polygons GeoJSON</a>
-          <a class="btn tiny primary" href="/files/${j.id}/osm_vectors.zip?download=1" download>Shapefiles (.zip)</a>
+          <a class="btn tiny" href="files/${j.id}/osm_roads.geojson?download=1" download>Roads GeoJSON</a>
+          <a class="btn tiny" href="files/${j.id}/osm_polygons.geojson?download=1" download>Polygons GeoJSON</a>
+          <a class="btn tiny primary" href="files/${j.id}/osm_vectors.zip?download=1" download>Shapefiles (.zip)</a>
         </div>`;
     } else if (os.state === 'failed') {
       osmHtml = `<p class="msg" style="color:var(--err)">OSM: ${os.message || 'failed'}</p>
@@ -597,10 +598,10 @@ async function jobAction(act, id) {
     state.map.fitBounds([[w, s], [e, n]], { padding: 80, duration: 800 });
     return;
   }
-  if (act === 'cancel') { await api(`/api/jobs/${id}/cancel`, { method: 'POST' }); }
+  if (act === 'cancel') { await api(`api/jobs/${id}/cancel`, { method: 'POST' }); }
   if (act === 'delete') {
     if (!confirm('Delete this job and its downloaded files?')) return;
-    await api(`/api/jobs/${id}`, { method: 'DELETE' });
+    await api(`api/jobs/${id}`, { method: 'DELETE' });
   }
   if (act === 'naip') { await startNaip(id); return; }
   if (act === 'osm') { await startOsm(id); return; }
@@ -736,7 +737,7 @@ async function submitJob() {
   btn.disabled = true;
   btn.textContent = 'Queueing…';
   try {
-    const job = await jsonPost('/api/jobs', {
+    const job = await jsonPost('api/jobs', {
       bbox: state.bbox,
       name: `${label} ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
       surveys,
@@ -747,7 +748,7 @@ async function submitJob() {
     });
     // Kick off NAIP download automatically if the checkbox was checked.
     if (wantNaip && job && job.id) {
-      try { await api(`/api/jobs/${job.id}/naip`, { method: 'POST' }); } catch (_) {}
+      try { await api(`api/jobs/${job.id}/naip`, { method: 'POST' }); } catch (_) {}
     }
     refreshJobs();
   } catch (err) {
@@ -761,7 +762,7 @@ async function submitJob() {
 /* ── NAIP per-job actions ────────────────────────────────────────────────── */
 async function startNaip(jobId) {
   try {
-    await api(`/api/jobs/${jobId}/naip`, { method: 'POST' });
+    await api(`api/jobs/${jobId}/naip`, { method: 'POST' });
     refreshJobs();
   } catch (err) {
     alert(`Could not start NAIP download: ${err.message}`);
@@ -770,7 +771,7 @@ async function startNaip(jobId) {
 
 async function startOsm(jobId) {
   try {
-    await api(`/api/jobs/${jobId}/osm`, { method: 'POST' });
+    await api(`api/jobs/${jobId}/osm`, { method: 'POST' });
     refreshJobs();
   } catch (err) {
     alert(`Could not start OSM download: ${err.message}`);

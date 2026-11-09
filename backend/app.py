@@ -26,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from shapely.geometry import box
 
-from . import config, jobs, patches
+from . import config, jobs, patches, public
 
 app = FastAPI(title="LiDAR Studio", version="1.0")
 
@@ -83,6 +83,7 @@ def api_config() -> dict:
     return {
         "mapbox_token":   config.MAPBOX_TOKEN,
         "has_token":      bool(config.MAPBOX_TOKEN),
+        "public_mode":    public.PUBLIC,
         "map_center":     list(config.MAP_CENTER),
         "map_zoom":       config.MAP_ZOOM,
         "detail_levels":  config.DETAIL_LEVELS,
@@ -91,6 +92,7 @@ def api_config() -> dict:
         "max_est_points": config.MAX_EST_POINTS,
         "surface_sample_m": config.SURFACE_SAMPLE_M,
         "default_surface_method": config.DEFAULT_SURFACE_METHOD,
+        "surface_methods": ["dsm"] if public.PUBLIC else list(config.SURFACE_METHODS),
     }
 
 
@@ -147,7 +149,7 @@ def api_quote(req: QuoteRequest) -> dict:
 # Jobs
 # ─────────────────────────────────────────────────────────────────────────────
 @app.post("/api/jobs")
-def api_create_job(req: JobRequest) -> dict:
+def api_create_job(req: JobRequest, request: Request) -> dict:
     w, s, e, n = _validate_bbox(req.bbox)
     area = _area_km2(w, s, e, n)
     if area > config.MAX_AREA_KM2:
@@ -163,7 +165,15 @@ def api_create_job(req: JobRequest) -> dict:
             raise HTTPException(400, "No USGS 3DEP survey covers this rectangle")
         surveys = [available[0]["name"]]
 
-    job_id = jobs.create({**req.model_dump(), "bbox": [w, s, e, n],
+    if public.PUBLIC:
+        quote = api_quote(QuoteRequest(bbox=[w, s, e, n], detail=req.detail))
+        available = {sv['name']: sv for sv in quote['surveys']}
+        if len(surveys) != 1 or surveys[0] not in available:
+            raise HTTPException(400, 'Select one survey covering this rectangle')
+        if available[surveys[0]]['est_points'] > config.MAX_EST_POINTS:
+            raise HTTPException(400, 'Too many points. Draw a smaller rectangle or lower detail.')
+
+    job_id = public.create_request(request, {**req.model_dump(), "bbox": [w, s, e, n],
                           "surveys": surveys, "area_km2": round(area, 3)})
     _pump()
     return {"id": job_id, "state": "queued", "surveys": surveys}
@@ -172,6 +182,8 @@ def api_create_job(req: JobRequest) -> dict:
 @app.post("/api/jobs/{job_id}/surface")
 def api_build_surface(job_id: str, req: SurfaceRequest) -> dict:
     """Build (or rebuild) a 3D surface from a downloaded job's point cloud."""
+    if public.PUBLIC and (req.method != 'dsm' or not 0.3 <= req.surface_sample_m <= 10):
+        raise HTTPException(400, 'The public tool supports DSM surfaces at 0.3–10 metre resolution')
     if req.method not in ("dsm", "poisson", "lod1", "lod2", "city3d"):
         raise HTTPException(400, f"Unknown surface method {req.method!r}")
     try:
@@ -191,8 +203,11 @@ def api_build_surface(job_id: str, req: SurfaceRequest) -> dict:
 
 
 @app.get("/api/jobs")
-def api_jobs() -> list[dict]:
-    return jobs.listing()
+def api_jobs(request: Request) -> list[dict]:
+    listing = jobs.listing()
+    if public.PUBLIC:
+        listing = [j for j in listing if public.owner(j['id']) == request.state.lidar_owner]
+    return listing
 
 
 @app.get("/api/jobs/{job_id}")
@@ -622,3 +637,5 @@ def _mount(url: str, path: Path, name: str) -> None:
 _mount("/static", config.FRONTEND_DIR, "static")
 _mount("/potree/build", config.POTREE_DIR / "build", "potree_build")
 _mount("/potree/libs", config.POTREE_DIR / "libs", "potree_libs")
+
+public.install(app)

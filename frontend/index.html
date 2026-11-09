@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LiDAR Studio — draw an area, get a 3D point cloud</title>
+<title>3Danything · Biometeors — draw an area, get a 3D point cloud</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cg fill='%234cc2ff'%3E%3Ccircle cx='10' cy='11' r='2'/%3E%3Ccircle cx='21' cy='14' r='2'/%3E%3Ccircle cx='14' cy='21' r='2'/%3E%3Ccircle cx='23' cy='23' r='2'/%3E%3C/g%3E%3C/svg%3E">
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.css" rel="stylesheet">
-<link href="/static/style.css" rel="stylesheet">
+<link href="static/style.css" rel="stylesheet">
 </head>
 <body>
 
@@ -14,10 +14,12 @@
   <header class="brand">
     <div class="mark"></div>
     <div>
-      <h1>LiDAR Studio</h1>
-      <p>USGS 3DEP · draw → download → render</p>
+      <h1>3Danything</h1>
+      <p>Biometeors · draw → download → export</p>
     </div>
   </header>
+
+  <p class="hint" id="publicSessionHint" hidden>Your jobs belong to this browser session. Download exports to keep a copy.</p>
 
   <div id="tokenWarning" class="banner error" hidden>
     <strong>No Mapbox token.</strong>
@@ -115,6 +117,6 @@
 </main>
 
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.js"></script>
-<script src="/static/app.js"></script>
+<script src="static/app.js"></script>
 </body>
 </html>

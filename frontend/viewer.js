@@ -1,4 +1,4 @@
-/* LiDAR Studio — Potree viewer.
+/* 3Danything · Biometeors — Potree viewer.
  *
  * Streams the job's COPC point cloud over HTTP range requests and, when the
  * job built one, overlays the Delaunay surface mesh so the cloud can be shown
@@ -7,9 +7,9 @@
  * Potree bundles its own copy of three.js; importing three.module.js
  * separately here is the pattern every Potree example uses.
  */
-import * as THREE from '/potree/libs/three.js/build/three.module.js';
-import { PLYLoader } from '/potree/libs/three.js/loaders/PLYLoader.js';
-import { GLTFLoader } from '/potree/libs/three.js/loaders/GLTFLoader.js';
+import * as THREE from '../potree/libs/three.js/build/three.module.js';
+import { PLYLoader } from '../potree/libs/three.js/loaders/PLYLoader.js';
+import { GLTFLoader } from '../potree/libs/three.js/loaders/GLTFLoader.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -77,6 +77,11 @@ const app = {
 /* ── boot ─────────────────────────────────────────────────────────────────── */
 (async function main() {
   // The viewer runs even without a job: you can drag a .glb / .ply straight in.
+  const cfg = await api('api/config');
+  for (const option of $('meshMethod').options) {
+    option.hidden = !(cfg.surface_methods || ['dsm', 'lod1', 'lod2', 'poisson', 'city3d']).includes(option.value);
+    option.disabled = option.hidden;
+  }
   initViewer();
   wireControls();
   installDropZone();
@@ -134,7 +139,7 @@ const app = {
 
 async function refreshJob() {
   try {
-    const job = await api(`/api/jobs/${jobId}`);
+    const job = await api(`api/jobs/${jobId}`);
     app.meta = job.meta || {};
     app.surfaces = app.meta.surfaces || {};
     app.job = job;
@@ -176,7 +181,7 @@ function initViewer() {
 }
 
 async function loadPointCloud() {
-  const url = `/files/${jobId}/${app.meta.copc || 'points.copc.laz'}`;
+  const url = new URL(`files/${jobId}/${app.meta.copc || 'points.copc.laz'}`, document.baseURI).href;
   $('loadingText').textContent = 'Streaming point cloud…';
 
   await new Promise((resolve) => {
@@ -221,9 +226,9 @@ function renderMeshList() {
     return `<div class="meshItem${cur}">
       <button class="meshView" data-m="${m}">${METHOD_NAMES[m] || m}</button>
       <span class="meshMeta">${mb} MB${extra}</span>
-      <a class="dl" href="/files/${jobId}/${s.file}?download=1" download title="Save the PLY surface mesh to your computer">Download PLY</a>
-      ${s.glb ? `<a class="dl" href="/files/${jobId}/${s.glb}?download=1" download title="Save the GLB surface mesh to your computer">Download GLB</a>` : ''}
-      ${s.dsm_tif ? `<a class="dl" href="/files/${jobId}/${s.dsm_tif}?download=1" download title="Download the rasterised DSM grid as a GeoTIFF">GeoTIFF</a>` : ''}
+      <a class="dl" href="files/${jobId}/${s.file}?download=1" download title="Save the PLY surface mesh to your computer">Download PLY</a>
+      ${s.glb ? `<a class="dl" href="files/${jobId}/${s.glb}?download=1" download title="Save the GLB surface mesh to your computer">Download GLB</a>` : ''}
+      ${s.dsm_tif ? `<a class="dl" href="files/${jobId}/${s.dsm_tif}?download=1" download title="Download the rasterised DSM grid as a GeoTIFF">GeoTIFF</a>` : ''}
     </div>`;
   }).join('');
   host.querySelectorAll('.meshView').forEach((el) =>
@@ -233,7 +238,7 @@ function renderMeshList() {
 function loadMeshFor(method) {
   const surface = app.surfaces[method];
   if (!surface) return;
-  const url = `/files/${jobId}/${surface.file}`;
+  const url = `files/${jobId}/${surface.file}`;
   note(`Loading ${METHOD_NAMES[method] || method} mesh (${(surface.bytes / 1e6).toFixed(0)} MB)…`);
   meshModesEnabled(false);
 
@@ -288,7 +293,7 @@ async function buildMesh() {
   const method = $('meshMethod').value;
   $('buildMeshBtn').disabled = true;
   try {
-    await api(`/api/jobs/${jobId}/surface`, {
+    await api(`api/jobs/${jobId}/surface`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ method }),
     });
@@ -671,7 +676,7 @@ function wireControls() {
 async function checkNaipStatus() {
   if (!jobId) return;
   try {
-    const status = await api(`/api/jobs/${jobId}/naip`);
+    const status = await api(`api/jobs/${jobId}/naip`);
     updateNaipUI(status.download || status, status.paint);
   } catch (_) {}
 }
@@ -738,7 +743,7 @@ function updateNaipUI(dlStatus, paintStatus) {
       paintBtn.textContent = 'Painting…';
       clearTimeout(app.naipPollTimer);
       app.naipPollTimer = setTimeout(async () => {
-        const s2 = await api(`/api/jobs/${jobId}/naip`);
+        const s2 = await api(`api/jobs/${jobId}/naip`);
         updateNaipUI(s2.download || s2, s2.paint);
         if (s2.paint?.state === 'done') {
           // Reload the point cloud with NAIP colours
@@ -760,7 +765,7 @@ async function triggerNaipDownload() {
   btn.disabled = true;
   btn.textContent = 'Downloading…';
   try {
-    await api(`/api/jobs/${jobId}/naip`, { method: 'POST' });
+    await api(`api/jobs/${jobId}/naip`, { method: 'POST' });
     setTimeout(checkNaipStatus, 800);
   } catch (err) {
     note(`NAIP download failed: ${err.message}`, true);
@@ -792,7 +797,7 @@ async function overlayNaipOnMesh() {
   try {
     const texture = await new Promise((resolve, reject) => {
       new THREE.TextureLoader().load(
-        `/files/${jobId}/naip_rgb.png`,
+        `files/${jobId}/naip_rgb.png`,
         resolve,
         undefined,
         (err) => reject(new Error(`Texture load failed: ${err.message || err}`)),
@@ -853,11 +858,11 @@ async function applyNaipToPoints() {
   btn.disabled = true;
   btn.textContent = 'Painting…';
   try {
-    await api(`/api/jobs/${jobId}/naip/paint`, { method: 'POST' });
+    await api(`api/jobs/${jobId}/naip/paint`, { method: 'POST' });
     note('Colorizing points with NAIP RGB — this may take a minute…');
     // Poll for completion
     app.naipPollTimer = setTimeout(async () => {
-      const s = await api(`/api/jobs/${jobId}/naip`);
+      const s = await api(`api/jobs/${jobId}/naip`);
       updateNaipUI(s.download || s, s.paint);
       if (s.paint?.state === 'done') {
         await reloadPointCloudNaip(s.paint.copc || 'points.naip.copc.laz');
@@ -896,7 +901,7 @@ async function reloadPointCloudNaip(copcName) {
   $('loading').classList.remove('hidden');
   $('loadingText').textContent = 'Loading NAIP-coloured point cloud…';
 
-  const url = `/files/${jobId}/${copcName}`;
+  const url = new URL(`files/${jobId}/${copcName}`, document.baseURI).href;
   await new Promise((resolve) => {
     Potree.loadPointCloud(url, 'naip-coloured', (e) => {
       const pc = e.pointcloud;
@@ -934,7 +939,7 @@ async function ensureNaipCanvasSampler() {
     const im = new Image();
     im.onload = () => resolve(im);
     im.onerror = () => reject(new Error('Failed to load NAIP texture image'));
-    im.src = `/files/${jobId}/naip_rgb.png`;
+    im.src = `files/${jobId}/naip_rgb.png`;
   });
 
   const canvas = document.createElement('canvas');
@@ -1100,7 +1105,7 @@ async function loadSunPath(dateStr) {
   statusEl.textContent = 'Computing sun path…';
   try {
     const q = dateStr ? `?date=${encodeURIComponent(dateStr)}` : '';
-    const data = await api(`/api/jobs/${jobId}/solar${q}`);
+    const data = await api(`api/jobs/${jobId}/solar${q}`);
     app.sun.data = data;
     app.sun.date = data.selected_day.date;
     statusEl.hidden = true;
