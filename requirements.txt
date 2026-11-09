@@ -1,0 +1,24 @@
+# Install into a conda env that already has PDAL (see README).
+#   conda install -c conda-forge python-pdal pdal geopandas shapely pyproj rasterio
+# then:
+#   pip install -r requirements.txt
+fastapi>=0.110
+uvicorn[standard]>=0.29
+requests>=2.31
+geopandas>=0.14
+shapely>=2.0
+pyproj>=3.6
+# mesh edge regularisation + file-size reduction (quadric simplification)
+trimesh>=4.0
+fast-simplification>=0.1.7
+# NAIP imagery — Planetary Computer STAC + rasterio for COG streaming
+# rasterio is best installed via conda: conda install -c conda-forge rasterio
+# Needs >=1.4.3 for NumPy 2 — 1.3.x fails with "numpy.core.multiarray failed
+# to import" against NumPy 2.x (the solar / NAIP endpoints import rasterio).
+rasterio>=1.4.3
+pystac-client>=0.7
+planetary-computer>=1.0
+
+# DSM hole filling and median filtering
+numpy
+scipy

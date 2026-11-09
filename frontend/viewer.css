@@ -1,0 +1,126 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1117; }
+
+/* The layout rules below set `display` on elements that are toggled with the
+ * `hidden` attribute, which would otherwise win over the UA stylesheet. */
+[hidden] { display: none !important; }
+
+/* Potree's own sidebar handle — this page has its own "Potree tools" button. */
+.potree_menu_toggle { display: none !important; }
+
+.potree_container { position: absolute; inset: 0; }
+#potree_render_area { position: absolute; inset: 0; background: linear-gradient(#0f1720, #05080c); }
+
+/* Potree's own sidebar stays available but starts hidden. */
+#potree_sidebar_container { display: none; }
+body.sidebar-open #potree_sidebar_container { display: block; }
+
+#hud {
+  position: absolute; top: 14px; left: 14px; z-index: 100; width: 306px;
+  padding: 12px 14px 13px; border-radius: 12px;
+  background: rgba(13, 17, 23, .86); border: 1px solid #2a323d;
+  backdrop-filter: blur(10px);
+  color: #e6edf3;
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .45);
+}
+
+.hudRow { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
+.hudRow.wrap { flex-wrap: wrap; gap: 12px; font-size: 12px; color: #c9d4de; }
+.hudRow.wrap label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.hudRow .k { flex: none; width: 62px; font-size: 11px; text-transform: uppercase;
+             letter-spacing: .6px; color: #8b98a5; }
+.hudRow .v { flex: none; width: 34px; text-align: right; font-size: 11.5px; color: #8b98a5; }
+
+.hudRow.title { margin: 0 0 4px; gap: 10px; align-items: center; }
+.title .back {
+  flex: none; width: 28px; height: 28px; display: grid; place-items: center;
+  border-radius: 8px; text-decoration: none; color: #e6edf3;
+  background: #1c232c; border: 1px solid #2a323d; font-size: 16px;
+}
+.title .back:hover { background: #263039; }
+.titleText { min-width: 0; }
+.titleText strong { display: block; font-size: 13.5px; overflow: hidden;
+                    text-overflow: ellipsis; white-space: nowrap; }
+.titleText span { font-size: 11px; color: #8b98a5; }
+
+input[type=range] { flex: 1; accent-color: #4cc2ff; min-width: 0; }
+input[type=checkbox] { accent-color: #4cc2ff; }
+
+select {
+  flex: 1; min-width: 0; padding: 5px 8px; border-radius: 7px;
+  background: #1c232c; color: #e6edf3; border: 1px solid #2a323d; font: inherit; font-size: 12px;
+}
+
+.seg { display: flex; flex: 1; border: 1px solid #2a323d; border-radius: 8px;
+       overflow: hidden; flex-wrap: wrap; }
+.seg button {
+  flex: 1 0 48%; padding: 5px 4px; font-size: 11.5px; cursor: pointer;
+  border: 0; background: #161b22; color: #8b98a5;
+}
+.seg button:hover { color: #e6edf3; }
+.seg button.active { background: #1f6feb; color: #fff; }
+.seg button:disabled { opacity: .35; cursor: not-allowed; }
+
+.mini {
+  flex: 1; padding: 6px 8px; font-size: 12px; cursor: pointer; border-radius: 7px;
+  background: #1c232c; color: #e6edf3; border: 1px solid #2a323d;
+}
+.mini:hover { background: #263039; }
+
+.note { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 11.5px;
+        line-height: 1.45; background: rgba(210, 153, 34, .12);
+        border: 1px solid rgba(210, 153, 34, .35); color: #e8d9b0; }
+.note.error { background: rgba(248, 81, 73, .12); border-color: rgba(248, 81, 73, .4); color: #ffb4ae; }
+
+#meshPanel.panel,
+#naipPanel.panel {
+  margin: 4px 0 6px; padding: 10px 0 4px;
+  border-top: 1px solid #2a323d; border-bottom: 1px solid #2a323d;
+}
+#meshMethod { flex: 1; }
+.meshList { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.meshItem {
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 6px; border-radius: 7px; background: #161b22; border: 1px solid #232c37;
+}
+.meshItem.current { border-color: #1f6feb; background: #17233a; }
+.meshItem .meshView {
+  flex: 1; text-align: left; padding: 2px 4px; font-size: 12px; cursor: pointer;
+  background: none; border: 0; color: #e6edf3;
+}
+.meshItem.current .meshView { color: #6ec7ff; font-weight: 600; }
+.meshItem .meshView:hover { color: #4cc2ff; }
+.meshItem .meshMeta { font-size: 10.5px; color: #8b98a5; flex: none; }
+.meshItem .dl {
+  flex: none; font-size: 10.5px; padding: 2px 6px; border-radius: 5px;
+  background: #1c232c; color: #8b98a5; text-decoration: none; border: 1px solid #2a323d;
+}
+.meshItem .dl:hover { color: #e6edf3; }
+
+#dropOverlay {
+  position: absolute; inset: 0; z-index: 300; display: grid; place-items: center;
+  background: rgba(9, 13, 18, .6); backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+.dropCard {
+  display: grid; place-items: center; gap: 8px;
+  padding: 40px 60px; border-radius: 18px;
+  border: 2px dashed #4cc2ff; background: rgba(28, 35, 44, .75);
+  color: #e6edf3; text-align: center;
+}
+.dropCard .dropIcon { font-size: 34px; color: #4cc2ff; line-height: 1; }
+.dropCard strong { font-size: 16px; }
+.dropCard span { font-size: 12px; color: #8b98a5; letter-spacing: .5px; }
+
+#loading {
+  position: absolute; inset: 0; z-index: 200; display: grid; place-items: center;
+  gap: 14px; grid-auto-flow: row; background: rgba(5, 8, 12, .82);
+  color: #8b98a5; font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+#loading.hidden { display: none; }
+.spin {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 3px solid #263039; border-top-color: #4cc2ff;
+  animation: spin .9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -1,0 +1,7 @@
+.env
+data/
+vendor/
+__pycache__/
+*.pyc
+*.log
+.runtime/

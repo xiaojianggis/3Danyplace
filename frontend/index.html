@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiDAR Studio — draw an area, get a 3D point cloud</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cg fill='%234cc2ff'%3E%3Ccircle cx='10' cy='11' r='2'/%3E%3Ccircle cx='21' cy='14' r='2'/%3E%3Ccircle cx='14' cy='21' r='2'/%3E%3Ccircle cx='23' cy='23' r='2'/%3E%3C/g%3E%3C/svg%3E">
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.css" rel="stylesheet">
+<link href="/static/style.css" rel="stylesheet">
+</head>
+<body>
+
+<aside id="sidebar">
+  <header class="brand">
+    <div class="mark"></div>
+    <div>
+      <h1>LiDAR Studio</h1>
+      <p>USGS 3DEP · draw → download → render</p>
+    </div>
+  </header>
+
+  <div id="tokenWarning" class="banner error" hidden>
+    <strong>No Mapbox token.</strong>
+    <span>Put <code>MAPBOX_TOKEN=pk.…</code> in <code>.env</code> (or export it) and
+    restart the server. Get a free token at
+    <a href="https://account.mapbox.com/access-tokens/" target="_blank" rel="noopener">account.mapbox.com</a>.</span>
+  </div>
+
+  <section class="panel">
+    <label class="lbl" for="search">Search for a place</label>
+    <form class="searchRow" id="searchForm" role="search">
+      <input id="search" type="search" placeholder="Mets stadium in NYC, Central Park…" maxlength="256" autocomplete="off">
+      <button type="submit" class="btn primary">Search</button>
+    </form>
+    <p id="searchStatus" class="hint" role="status" aria-live="polite">Find stadiums, parks, landmarks, cities, or addresses by name. Select a result, then draw your download area. LiDAR availability varies by region.</p>
+    <ul id="searchResults" class="results" hidden></ul>
+  </section>
+
+  <section class="panel">
+    <div class="row between">
+      <span class="lbl">Area of interest</span>
+      <span id="areaReadout" class="tag muted">nothing drawn</span>
+    </div>
+    <div class="btnRow">
+      <button id="drawBtn" class="btn primary">Draw rectangle</button>
+      <button id="clearBtn" class="btn ghost" disabled>Clear</button>
+    </div>
+    <p class="hint" id="drawHint">Click <em>Draw rectangle</em>, then drag a box on the map (or click 4 corners).</p>
+    <details id="manualBox">
+      <summary>Enter coordinates manually</summary>
+      <div class="grid2">
+        <label>West<input id="bboxW" type="number" step="any" placeholder="-75.18"></label>
+        <label>South<input id="bboxS" type="number" step="any" placeholder="39.94"></label>
+        <label>East<input id="bboxE" type="number" step="any" placeholder="-75.15"></label>
+        <label>North<input id="bboxN" type="number" step="any" placeholder="39.96"></label>
+      </div>
+      <button id="applyBbox" class="btn ghost full">Apply</button>
+    </details>
+  </section>
+
+  <section class="panel" id="quotePanel" hidden>
+    <span class="lbl">Available surveys</span>
+    <div id="quoteLoading" class="hint">Checking USGS coverage…</div>
+    <div id="quoteBody" hidden>
+      <select id="surveySelect" size="4"></select>
+      <p class="hint" id="surveyHint"></p>
+
+      <label class="lbl" for="detail">Detail level</label>
+      <select id="detail">
+        <option value="overview">Overview — 4 m spacing, fastest</option>
+        <option value="standard">Standard — 1 m spacing</option>
+        <option value="high" selected>High — 0.35 m spacing</option>
+        <option value="full">Full — every point, slowest</option>
+      </select>
+
+      <div class="checks">
+        <label><input type="checkbox" id="optDenoise" checked> Remove noise returns (class 7 / 18)</label>
+        <label><input type="checkbox" id="optLaz" checked> Keep plain <code>.laz</code> for download</label>
+        <label><input type="checkbox" id="optWgs84" checked> Align to WGS84 web maps (Google/Bing) — fixes the ~1 m NAD83 offset</label>
+        <label><input type="checkbox" id="optNaip"> Also download NAIP aerial imagery (RGB)</label>
+      </div>
+
+      <div class="row between est">
+        <span>Estimated size</span>
+        <strong id="estPoints">—</strong>
+      </div>
+      <div id="blockers"></div>
+      <button id="submitBtn" class="btn primary full">Download point cloud</button>
+      <p class="hint">Then build a 3D surface (DSM, LOD, Poisson) on the job below — download once, render any method.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="row between">
+      <span class="lbl">Jobs</span>
+      <label class="switch"><input type="checkbox" id="coverageToggle"> <span>Show coverage</span></label>
+    </div>
+    <div id="jobs" class="jobs"><p class="hint">Nothing downloaded yet.</p></div>
+  </section>
+
+  <footer class="foot">
+    Point clouds from the <a href="https://registry.opendata.aws/usgs-lidar/" target="_blank" rel="noopener">USGS 3DEP</a>
+    public EPT archive · rendered with <a href="https://github.com/potree/potree" target="_blank" rel="noopener">Potree</a>
+  </footer>
+</aside>
+
+<main id="mapWrap">
+  <div id="map"></div>
+  <div id="mapBadge" class="badge" hidden></div>
+  <div class="styleSwitch">
+    <button data-style="mapbox://styles/mapbox/satellite-streets-v12" class="active">Satellite</button>
+    <button data-style="mapbox://styles/mapbox/streets-v12">Streets</button>
+    <button data-style="mapbox://styles/mapbox/dark-v11">Dark</button>
+  </div>
+</main>
+
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

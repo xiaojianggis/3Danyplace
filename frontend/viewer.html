@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>LiDAR Studio — 3D viewer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cg fill='%234cc2ff'%3E%3Ccircle cx='10' cy='11' r='2'/%3E%3Ccircle cx='21' cy='14' r='2'/%3E%3Ccircle cx='14' cy='21' r='2'/%3E%3Ccircle cx='23' cy='23' r='2'/%3E%3C/g%3E%3C/svg%3E">
+
+<link rel="stylesheet" type="text/css" href="/potree/build/potree/potree.css">
+<link rel="stylesheet" type="text/css" href="/potree/libs/jquery-ui/jquery-ui.min.css">
+<link rel="stylesheet" type="text/css" href="/potree/libs/openlayers3/ol.css">
+<link rel="stylesheet" type="text/css" href="/potree/libs/spectrum/spectrum.css">
+<link rel="stylesheet" type="text/css" href="/potree/libs/jstree/themes/mixed/style.css">
+<link rel="stylesheet" type="text/css" href="/static/viewer.css">
+</head>
+
+<body>
+<script src="/potree/libs/jquery/jquery-3.1.1.min.js"></script>
+<script src="/potree/libs/spectrum/spectrum.js"></script>
+<script src="/potree/libs/jquery-ui/jquery-ui.min.js"></script>
+<script src="/potree/libs/other/BinaryHeap.js"></script>
+<script src="/potree/libs/tween/tween.min.js"></script>
+<script src="/potree/libs/d3/d3.js"></script>
+<script src="/potree/libs/proj4/proj4.js"></script>
+<script src="/potree/libs/openlayers3/ol.js"></script>
+<script src="/potree/libs/i18next/i18next.js"></script>
+<script src="/potree/libs/jstree/jstree.js"></script>
+<script src="/potree/libs/copc/index.js"></script>
+<script src="/potree/build/potree/potree.js"></script>
+<script src="/potree/libs/plasio/js/laslaz.js"></script>
+
+<div class="potree_container">
+  <div id="potree_render_area"></div>
+  <div id="potree_sidebar_container"></div>
+</div>
+
+<div id="hud">
+  <div class="hudRow title">
+    <a class="back" href="/" title="Back to the map">←</a>
+    <div class="titleText">
+      <strong id="jobName">Loading…</strong>
+      <span id="jobStats"></span>
+    </div>
+  </div>
+
+  <div id="meshPanel" class="panel" hidden>
+    <div class="hudRow">
+      <span class="k">Build mesh</span>
+      <select id="meshMethod">
+        <option value="dsm">DSM grid — full surface</option>
+        <option value="lod2">Buildings LOD2 — blocks + roofs</option>
+        <option value="lod1">Buildings LOD1 — flat-roof blocks</option>
+        <option value="poisson">Poisson — smooth watertight</option>
+        <option value="city3d">City3D — LOD2 (TU Delft, slow)</option>
+      </select>
+      <button class="mini" id="buildMeshBtn">Build</button>
+    </div>
+    <div id="buildStatus" class="note" hidden></div>
+    <p class="hint">After building, save a mesh to your computer with Download GLB or Download PLY. GLB opens in Blender and other 3D apps; PLY stores the surface geometry. Downloads use the saved mesh, without viewer-only colour or display changes.</p>
+    <div id="meshList" class="meshList"></div>
+  </div>
+
+  <div class="hudRow">
+    <span class="k">Render</span>
+    <div class="seg" id="modeSeg">
+      <button data-mode="points">Points</button>
+      <button data-mode="solid" class="active">Solid points</button>
+      <button data-mode="mesh">Surface mesh</button>
+      <button data-mode="both">Mesh + points</button>
+    </div>
+  </div>
+
+  <div class="hudRow">
+    <label><input type="checkbox" id="meshElev" checked> Elevation tint (colour mesh by height, like Solid points)</label>
+  </div>
+
+  <!-- NAIP imagery overlay controls — shown only for jobs -->
+  <div id="naipPanel" class="panel" hidden>
+    <div class="hudRow" style="margin-top:0">
+      <span class="k">NAIP</span>
+      <button class="mini" id="naipDownloadBtn">Download NAIP</button>
+    </div>
+    <div id="naipStatus" class="note" hidden></div>
+    <div class="hudRow" id="naipActRow" hidden>
+      <button class="mini" id="naipOverlayBtn" disabled title="Apply NAIP as texture on the 3D mesh">Overlay on mesh</button>
+      <button class="mini" id="naipPointsOverlayBtn" disabled title="Colour the loaded LiDAR points with NAIP imagery, live in the browser">Overlay on points</button>
+    </div>
+    <div class="hudRow" id="naipPaintRow" hidden>
+      <button class="mini" id="naipPaintBtn" disabled title="Permanently bake NAIP colour into a new downloadable LAZ/COPC">Bake into LAZ</button>
+    </div>
+    <div class="hudRow" id="naipOpacityRow" hidden>
+      <span class="k">Opacity</span>
+      <input id="naipOpacity" type="range" min="0" max="1" step="0.05" value="1">
+      <span class="v" id="naipOpacityVal">1.0</span>
+    </div>
+  </div>
+
+  <!-- Sun path overlay — NREL/NOAA solar geometry drawn as arcs around the model -->
+  <div id="sunPanel" class="panel" hidden>
+    <div class="hudRow" style="margin-top:0">
+      <span class="k">Sun path</span>
+      <label class="switch"><input type="checkbox" id="sunToggle"> <span>Show</span></label>
+    </div>
+    <div id="sunBody" hidden>
+      <div class="hudRow">
+        <span class="k">Date</span>
+        <input id="sunDate" type="date">
+      </div>
+      <div class="hudRow">
+        <span class="k">Time</span>
+        <input id="sunTime" type="range" min="8" max="21" step="0.05" value="12">
+        <span class="v" id="sunTimeVal">12:00</span>
+      </div>
+      <div class="hudRow">
+        <button class="mini" id="sunPlayBtn">▶ Play 8am–9pm</button>
+      </div>
+      <div class="hudRow wrap">
+        <label><input type="checkbox" id="sunShowRegion" checked> Year region</label>
+        <label><input type="checkbox" id="sunShowSelected" checked> Selected day</label>
+        <label><input type="checkbox" id="sunShowSummer"> Summer solstice</label>
+        <label><input type="checkbox" id="sunShowWinter"> Winter solstice</label>
+        <label><input type="checkbox" id="sunShowEquinox"> Equinox</label>
+        <label><input type="checkbox" id="sunShowCompass" checked> Compass ring</label>
+        <label><input type="checkbox" id="sunShadows" checked> Cast shadows</label>
+      </div>
+      <div id="sunStatus" class="note" hidden></div>
+    </div>
+  </div>
+
+  <div class="hudRow">
+    <button class="mini" id="fitBtn">Fit view</button>
+    <button class="mini" id="topBtn">Top-down</button>
+    <button class="mini" id="sidebarBtn">Potree tools</button>
+  </div>
+
+  <div class="hudRow">
+    <button class="mini" id="openFileBtn">Open file… (.glb / .ply)</button>
+  </div>
+  <div class="hudRow" id="clearDropRow" hidden>
+    <button class="mini" id="clearDropBtn">Remove dropped model</button>
+  </div>
+
+  <div id="hudNote" class="note" hidden></div>
+</div>
+
+<input type="file" id="filePicker" accept=".glb,.gltf,.ply,model/gltf-binary" hidden>
+<input type="file" id="naipFilePicker" accept=".png,.jpg,.jpeg,image/*" hidden>
+
+<div id="dropOverlay" hidden>
+  <div class="dropCard">
+    <div class="dropIcon">⬇</div>
+    <strong>Drop to view</strong>
+    <span>.glb · .gltf · .ply</span>
+  </div>
+</div>
+
+<div id="loading"><div class="spin"></div><span id="loadingText">Loading point cloud…</span></div>
+
+<script type="module" src="/static/viewer.js"></script>
+</body>
+</html>
