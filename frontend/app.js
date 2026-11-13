@@ -60,7 +60,7 @@ function areaKm2([w, s, e, n]) {
     return;
   }
 
-  $('publicSessionHint').hidden = !state.cfg.public_mode;
+  $('publicSessionHint').hidden = false;
   $('detail').value = state.cfg.default_detail;
 
   if (!state.cfg.has_token) {
@@ -436,6 +436,7 @@ async function refreshJobs() {
   }
   renderJobs();
   drawJobFootprints();
+  window.lidarSidebar?.jobsUpdated();
 
   const active = state.jobs.some((j) => j.state === 'queued' || j.state === 'running'
     || ['queued', 'running'].includes((j.surface_build || {}).state)
@@ -492,7 +493,9 @@ function jobCard(j) {
 
 
   const acts = [
-    done ? `<a class="btn tiny primary" href="viewer?job=${j.id}" target="_blank" rel="noopener">View 3D</a>` : '',
+    done ? `<a class="btn tiny primary view3d" href="viewer?job=${j.id}" target="_blank" rel="noopener">View 3D</a>`
+      : ['queued', 'running'].includes(j.state)
+        ? '<button class="btn tiny view3d view3d-pending" disabled title="Available when the point-cloud download finishes">View 3D · waiting for download</button>' : '',
     files,
     state.map ? `<button class="btn tiny" data-act="zoom" data-id="${j.id}">Zoom to</button>` : '',
     (j.state === 'queued' || j.state === 'running')
@@ -561,7 +564,7 @@ function jobCard(j) {
   }
 
   return `
-    <div class="job ${j.state}">
+    <div class="job ${j.state}" data-job-id="${j.id}">
       <div class="top">
         <span class="name" title="${name}">${name}</span>
         <span class="state">${j.state}</span>
@@ -746,6 +749,8 @@ async function submitJob() {
       keep_plain_laz: $('optLaz').checked,
       wgs84_align: $('optWgs84').checked,
     });
+    await refreshJobs();
+    window.lidarSidebar?.showJob(job.id);
     // Kick off NAIP download automatically if the checkbox was checked.
     if (wantNaip && job && job.id) {
       try { await api(`api/jobs/${job.id}/naip`, { method: 'POST' }); } catch (_) {}

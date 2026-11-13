@@ -10,7 +10,8 @@
   --ok: #3fb950;
   --warn: #d29922;
   --err: #f85149;
-  --sidebar-w: 380px;
+  --sidebar-w: 480px;
+  --sidebar-space: var(--sidebar-w);
 }
 
 * { box-sizing: border-box; }
@@ -32,7 +33,7 @@ a { color: var(--accent); }
   overflow-y: auto; z-index: 5;
 }
 
-#mapWrap { position: fixed; inset: 0 0 0 var(--sidebar-w); }
+#mapWrap { position: fixed; inset: 0 0 0 var(--sidebar-space); }
 #map { position: absolute; inset: 0; }
 
 @media (max-width: 860px) {
@@ -196,3 +197,64 @@ code { background: #0b0f14; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .results li { padding: 0; }
 .results li button { display: block; width: 100%; padding: 10px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
 .results li button:hover, .results li button:focus-visible { background: var(--panel-2); outline: 2px solid var(--accent-dim); outline-offset: -2px; }
+
+/* Wider, resizable sidebar with a persistent fold control. */
+#sidebar { overscroll-behavior: contain; scroll-padding: 18px; transition: transform .18s ease; }
+#sidebar > * { flex-shrink: 0; }
+body.sidebar-collapsed { --sidebar-space: 0px; }
+body.sidebar-collapsed #sidebar { transform: translateX(-100%); }
+#sidebarToggle {
+  position: fixed; left: var(--sidebar-space); top: 20px; z-index: 10;
+  width: 30px; height: 48px; padding: 8px; display: grid; place-items: center;
+  border: 1px solid #547185; border-left: 0; border-radius: 0 9px 9px 0;
+  background: #213d50; color: #dbf5ff; cursor: pointer;
+  box-shadow: 3px 2px 12px #0004;
+}
+#sidebarToggle:hover { background: #30566d; }
+#sidebarToggle svg { width: 14px; height: 20px; }
+body.sidebar-collapsed #sidebarToggle svg { transform: rotate(180deg); }
+#sidebarResize {
+  position: fixed; top: 0; bottom: 0; left: calc(var(--sidebar-w) - 5px);
+  width: 10px; z-index: 8; cursor: col-resize; touch-action: none;
+}
+#sidebarResize::after {
+  content: ''; position: absolute; top: 45%; left: 3px; height: 60px; width: 4px;
+  border-radius: 4px; background: #6e9bb8;
+}
+#sidebarResize:hover::after, #sidebarResize:focus-visible::after { background: #8ee4ff; }
+body.sidebar-collapsed #sidebarResize { display: none; }
+body.sidebar-resizing, body.sidebar-resizing * { cursor: col-resize !important; user-select: none; }
+body.sidebar-resizing #map { pointer-events: none; }
+#sidebarToggle:focus-visible, #sidebarResize:focus-visible { outline: 3px solid #b6eaff; outline-offset: 2px; }
+.brand { flex-wrap: wrap; gap: 12px; padding: 22px 24px 18px; }
+.biometeors-logo { flex: 0 0 100%; display: block; width: fit-content; }
+.biometeors-logo img { display: block; width: 190px; height: auto; max-width: 75%; }
+.brand h1 { font-size: 23px; line-height: 1.2; }
+.brand p { font-size: 15px; font-weight: 600; color: #d3e8f5; margin-top: 5px; }
+.intro-callout {
+  margin: 18px 20px 4px; padding: 15px 17px; border: 1px solid #73d4ee;
+  border-left: 4px solid #64deef; border-radius: 10px;
+  background: #123e51; color: #f0fcff; font-size: 15px; font-weight: 600; line-height: 1.6;
+}
+.job { scroll-margin: 16px; }
+.job.focused-job { border-color: #65d9f4; box-shadow: 0 0 0 2px #65d9f426; }
+.job .bar { height: 7px; }
+.job .view3d { font-size: 14px; padding: 9px 14px; }
+.job .view3d-pending { color: #c4e8f8; border-color: #456276; background: #183346; }
+@media (max-width: 860px) {
+  #sidebar { inset: 0 0 auto; width: 100%; height: min(60dvh, 600px); }
+  #mapWrap { inset: min(60dvh, 600px) 0 0; }
+  #sidebarResize { display: none; }
+  #sidebarToggle { left: auto; right: 16px; top: min(60dvh, 600px); width: 48px; height: 30px; border: 1px solid #547185; border-top: 0; border-radius: 0 0 9px 9px; padding: 4px; }
+  #sidebarToggle svg { transform: rotate(90deg); }
+  body.sidebar-collapsed #sidebar { transform: translateY(-100%); }
+  body.sidebar-collapsed #sidebarToggle { top: 0; }
+  body.sidebar-collapsed #sidebarToggle svg { transform: rotate(-90deg); }
+  body.sidebar-collapsed #mapWrap { inset: 0; }
+  .brand { padding: 16px 20px; }
+  .biometeors-logo img { width: 160px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sidebar { transition: none; }
+}
+.job .view3d-pending:disabled { opacity: 1; cursor: wait; }

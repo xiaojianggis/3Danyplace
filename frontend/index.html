@@ -12,14 +12,15 @@
 
 <aside id="sidebar">
   <header class="brand">
-    <div class="mark"></div>
+    <a class="biometeors-logo" href="https://www.biometeors.com/" aria-label="Biometeors home"><img src="static/biometeors-logo.png" alt="Biometeors"></a>
+    <div class="mark" aria-hidden="true"></div>
     <div>
       <h1>3Danything</h1>
       <p>Biometeors · draw → download → export</p>
     </div>
   </header>
 
-  <p class="hint" id="publicSessionHint" hidden>Your jobs belong to this browser session. Download exports to keep a copy.</p>
+  <p class="intro-callout" id="publicSessionHint">Draw polygon everywhere in U.S., download, visualize, and export the 3D model to keep a copy.</p>
 
   <div id="tokenWarning" class="banner error" hidden>
     <strong>No Mapbox token.</strong>
@@ -92,9 +93,9 @@
     </div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="jobsPanel" aria-label="Download progress and 3D views">
     <div class="row between">
-      <span class="lbl">Jobs</span>
+      <span class="lbl">Downloads &amp; 3D views</span>
       <label class="switch"><input type="checkbox" id="coverageToggle"> <span>Show coverage</span></label>
     </div>
     <div id="jobs" class="jobs"><p class="hint">Nothing downloaded yet.</p></div>
@@ -105,6 +106,9 @@
     public EPT archive · rendered with <a href="https://github.com/potree/potree" target="_blank" rel="noopener">Potree</a>
   </footer>
 </aside>
+
+<div id="sidebarResize" role="separator" tabindex="0" aria-label="Resize left panel" aria-orientation="vertical" aria-controls="sidebar" title="Drag to resize the panel; use arrow keys when focused"></div>
+<button id="sidebarToggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Fold left panel" title="Fold left panel"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M12 2 L3 10 L12 18 Z" fill="currentColor"/></svg></button>
 
 <main id="mapWrap">
   <div id="map"></div>
@@ -117,6 +121,7 @@
 </main>
 
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.js"></script>
+<script src="static/sidebar.js"></script>
 <script src="static/app.js"></script>
 </body>
 </html>

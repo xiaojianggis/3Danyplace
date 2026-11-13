@@ -10,6 +10,11 @@ exports point clouds, GeoTIFF rasters, and surface meshes.
 3. Open **View 3D**, choose **DSM**, and click **Build**.
 4. Download LAZ/COPC points, a GeoTIFF DSM, or PLY/GLB meshes.
 
+The left panel starts at 480 px wide. Drag its divider to resize it, or click
+the triangle to fold/reopen it. Starting a download scrolls to its progress
+card; **View 3D** becomes active when the point cloud is ready. Manual scrolling
+stops automatic progress following so you can keep browsing the controls.
+
 The hosted tool supports areas up to 0.5 km² and an estimated 2 million points.
 Jobs are private to the current browser session. Download outputs to retain copies.
 This repository is private; the Python processing code stays on the server.
